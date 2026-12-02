@@ -1,0 +1,11 @@
+﻿Issue ID,Severity,Image,Image path,Label path,Split,Issue type,Description,Line,Class ID
+3,ERROR,orphan_label.txt,/tmp/ex_ds/labels/train/orphan_label.txt,/tmp/ex_ds/labels/train/orphan_label.txt,train,Missing image file,Label file has no matching image,,
+4,ERROR,train_000.jpg,/tmp/ex_ds/images/train/train_000.jpg,/tmp/ex_ds/labels/train/train_000.txt,train,Class ID out of range,Class ID 9 is outside the valid range 0-3,1,9
+5,ERROR,train_001.jpg,/tmp/ex_ds/images/train/train_001.jpg,/tmp/ex_ds/labels/train/train_001.txt,train,Bounding box outside image,"Box extends outside the image (x 0.8000..1.1000, y 0.3500..0.6500)",1,0
+1,ERROR,train_003.jpg,/tmp/ex_ds/images/train/train_003.jpg,/tmp/ex_ds/labels/train/train_003.txt,train,Missing label file,No label file for this image,,
+7,ERROR,train_004.jpg,/tmp/ex_ds/images/train/train_004.jpg,/tmp/ex_ds/labels/train/train_004.txt,train,Malformed annotation line,Malformed line: Non-numeric value 'abc',1,0
+2,ERROR,train_006.jpg,/tmp/ex_ds/images/train/train_006.jpg,/tmp/ex_ds/labels/train/train_006.txt,train,Unreadable image,Image cannot be read (UnidentifiedImageError: cannot identify image file '/tmp/ex_ds/images/train/train_006.jpg'),,
+8,ERROR,train_007.jpg,/tmp/ex_ds/images/train/train_007.jpg,/tmp/ex_ds/labels/train/train_007.txt,train,Invalid box size,"Width/height must be greater than zero (w=0.0000, h=0.2000)",1,0
+6,WARNING,train_002.jpg,/tmp/ex_ds/images/train/train_002.jpg,/tmp/ex_ds/labels/train/train_002.txt,train,Empty label file,Label file is empty (background image?),,
+9,WARNING,train_005.jpg,/tmp/ex_ds/images/train/train_005.jpg,/tmp/ex_ds/labels/train/train_005.txt,train,Duplicate image,"Exact duplicate (group 1, 2 images)",,
+10,WARNING,train_005_copy.jpg,/tmp/ex_ds/images/train/train_005_copy.jpg,/tmp/ex_ds/labels/train/train_005_copy.txt,train,Duplicate image,"Exact duplicate (group 1, 2 images)",,
