@@ -33,6 +33,15 @@ class Settings:
     min_bbox_px: float = 4.0                 # warn when bbox side < this many pixels
     min_polygon_area_px: float = 16.0        # warn when polygon area < this many px^2
     max_area_ratio: float = 0.9              # warn when object covers more than this fraction
+    # image quality screening thresholds
+    enable_quality_checks: bool = True
+    blur_laplacian_min: float = 50.0         # Laplacian variance below -> blurry warning
+    min_resolution_px: int = 64              # min(width, height) below -> low-res warning
+    dark_brightness_max: float = 40.0        # mean luminance 0..255 below -> dark/underexposed
+    overexposed_brightness_min: float = 220.0  # mean luminance 0..255 above -> overexposed
+    low_contrast_std_max: float = 18.0       # luminance std below -> low contrast
+    high_noise_max: float = 25.0             # high-pass noise std above -> excessive noise
+    batch_size: int = 32
     theme: str = "dark"                      # dark | light
 
     @property

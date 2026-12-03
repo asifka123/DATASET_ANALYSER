@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-                             QListWidget, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
-                             QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QGroupBox, QHBoxLayout,
+                             QLabel, QLineEdit, QListWidget, QMessageBox, QPlainTextEdit,
+                             QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
-from core.export_manager import ExportOptions, plan_export, run_export
+from core.export_manager import EXPORT_FORMATS, EXPORT_SOURCES, ExportOptions, plan_export, run_export
 from core.report_generator import generate_excel, generate_html
 
 
@@ -34,6 +34,19 @@ class ExportView(QWidget):
         self.c_empty = QCheckBox("Include empty / background images"); self.c_empty.setChecked(True)
         for c in (self.c_warn, self.c_err, self.c_dup, self.c_empty):
             gl.addWidget(c); c.toggled.connect(self.update_preview)
+        fmt_row = QHBoxLayout()
+        self.cmb_fmt = QComboBox()
+        for k, label in EXPORT_FORMATS:
+            self.cmb_fmt.addItem(label, k)
+        self.cmb_src = QComboBox()
+        for k, label in EXPORT_SOURCES:
+            self.cmb_src.addItem(label, k)
+        self.cmb_fmt.currentIndexChanged.connect(self.update_preview)
+        self.cmb_src.currentIndexChanged.connect(self.update_preview)
+        fmt_row.addWidget(QLabel("Export format:")); fmt_row.addWidget(self.cmb_fmt, 1)
+        fmt_row.addSpacing(12)
+        fmt_row.addWidget(QLabel("Source:")); fmt_row.addWidget(self.cmb_src, 1)
+        gl.addLayout(fmt_row)
         blay.addWidget(g)
         row = QHBoxLayout()
         self.out = QLineEdit(); self.out.setPlaceholderText("Output folder (should be empty)…")
@@ -69,8 +82,15 @@ class ExportView(QWidget):
         self.refresh()
 
     def options(self) -> ExportOptions:
-        return ExportOptions(self.out.text().strip(), self.c_warn.isChecked(), self.c_err.isChecked(),
-                             self.c_dup.isChecked(), self.c_empty.isChecked())
+        return ExportOptions(
+            self.out.text().strip(),
+            self.c_warn.isChecked(),
+            self.c_err.isChecked(),
+            self.c_dup.isChecked(),
+            self.c_empty.isChecked(),
+            export_format=self.cmb_fmt.currentData() or "yolo_auto",
+            source_mode=self.cmb_src.currentData() or "original",
+        )
 
     def refresh(self) -> None:
         ds = self.ctx.dataset
@@ -91,16 +111,29 @@ class ExportView(QWidget):
         if not ds or not ds.scanned:
             self.preview.setPlainText("Scan the dataset first to preview the export.")
             return
-        plan = plan_export(ds, self.options())
-        lines = [f"Images that will be exported: {len(plan.included)}",
-                 f"  of which with corrected labels: {sum(i.corrected for i in plan.included)}",
-                 f"Images excluded: {len(plan.excluded)}"]
+        opts = self.options()
+        plan = plan_export(ds, opts)
+        aug_n = len(ds.augmented) if opts.source_mode in ("augmented", "preprocessed_augmented") else 0
+        proc_n = sum(1 for i in plan.included if i.record.key in ds.processed) if opts.source_mode in ("preprocessed", "preprocessed_augmented") else 0
+        lines = [
+            f"Export format: {self.cmb_fmt.currentText()}   |   Source: {self.cmb_src.currentText()}",
+            f"Base images that will be exported: {len(plan.included)}",
+            f"  of which with corrected labels: {sum(i.corrected for i in plan.included)}",
+        ]
+        if proc_n:
+            lines.append(f"  of which preprocessed: {proc_n}")
+        if aug_n:
+            lines.append(f"Augmented images included: {aug_n}")
+        lines.append(f"Images excluded: {len(plan.excluded)}")
         lines += [f"  - {k}: {v}" for k, v in sorted(plan.summary().items())]
         per = {}
         for i in plan.included:
             per[i.record.split] = per.get(i.record.split, 0) + 1
+        if aug_n:
+            for ar in ds.augmented:
+                per[ar.split] = per.get(ar.split, 0) + 1
         lines.append("Per split: " + (", ".join(f"{k}={v}" for k, v in per.items()) or "-"))
-        lines.append("Output: images/<split>/, labels/<split>/, data.yaml, export_summary.json/txt")
+        lines.append("Metadata: processing_config.json, augmentation_config.json, dataset_stats.json, quality_report.json, export_summary.json/txt")
         self.preview.setPlainText("\n".join(lines))
 
     def _browse(self) -> None:
@@ -119,9 +152,11 @@ class ExportView(QWidget):
         if not opts.output_dir:
             QMessageBox.warning(self, "Export", "Choose an output folder first."); return
         plan = plan_export(ds, opts)
-        if not plan.included:
+        aug_n = len(ds.augmented) if opts.source_mode in ("augmented", "preprocessed_augmented") else 0
+        total_out = len(plan.included) + aug_n
+        if total_out == 0:
             QMessageBox.warning(self, "Export", "No images would be exported with these options."); return
-        if QMessageBox.question(self, "Export", f"Export {len(plan.included)} images to\n{opts.output_dir}?") \
+        if QMessageBox.question(self, "Export", f"Export {total_out} images to\n{opts.output_dir}?") \
                 != QMessageBox.StandardButton.Yes:
             return
         self.ctx.run_task(lambda p, c: run_export(ds, plan, opts, p, c), "Exporting dataset…",

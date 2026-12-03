@@ -10,17 +10,19 @@ from PyQt6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLa
                              QStackedWidget, QToolBar, QVBoxLayout, QWidget)
 
 from config.settings import APP_NAME, APP_VERSION, Settings
-from core.dataset_loader import DatasetLoadError, build_manual_dataset, load_dataset
+from core.dataset_loader import DatasetLoadError, build_manual_dataset, import_dataset_zip, load_dataset
 from core.duplicate_detector import find_near_duplicates
 from core.file_scanner import scan_dataset
 from core.statistics import compute_statistics
 from gui.annotation_viewer import AnnotationViewer
+from gui.augmentation_view import AugmentationView
 from gui.dashboard import Dashboard
 from gui.dataset_explorer import DatasetExplorer
 from gui.edit_split_view import EditSplitView
 from gui.export_view import ExportView
 from gui.issue_manager_view import IssueManagerView
 from gui.manual_dialog import ManualDatasetDialog
+from gui.preprocessing_view import PreprocessingView
 from gui.settings_dialog import SettingsDialog
 from gui.statistics_view import StatisticsView
 from gui.styles import apply_theme
@@ -28,7 +30,10 @@ from gui.workers import TaskWorker
 from models.dataset import Dataset
 from models.issue import IssueType, Issue, Severity
 
-NAV = ["Dashboard", "Dataset Explorer", "Annotation Viewer", "Issues", "Statistics", "Edit Split", "Export"]
+NAV = [
+    "Dashboard", "Dataset Explorer", "Annotation Viewer", "Issues",
+    "Statistics", "Edit Split", "Preprocessing", "Augmentation", "Export",
+]
 
 
 class MainWindow(QMainWindow):
@@ -45,6 +50,8 @@ class MainWindow(QMainWindow):
         self.addToolBar(tb)
         self.b_select = QPushButton("Select Dataset"); self.b_select.setObjectName("primary")
         self.b_select.clicked.connect(self.select_dataset)
+        self.b_import_zip = QPushButton("Import ZIP")
+        self.b_import_zip.clicked.connect(self.select_dataset_zip)
         self.ds_label = QLabel("No dataset loaded")
         self.b_scan = QPushButton("Scan Dataset"); self.b_scan.setEnabled(False)
         self.b_scan.clicked.connect(self.scan)
@@ -62,7 +69,7 @@ class MainWindow(QMainWindow):
                 self.logo_label.setPixmap(pm.scaledToHeight(28, Qt.TransformationMode.SmoothTransformation))
         self.logo_label.setToolTip("Embsys Intelligence")
         spacer = QWidget(); spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        for w in (self.b_select, self.ds_label, self.b_scan, self.progress, self.b_cancel,
+        for w in (self.b_select, self.b_import_zip, self.ds_label, self.b_scan, self.progress, self.b_cancel,
                   spacer, self.b_settings, self.logo_label):
             tb.addWidget(w)
 
@@ -89,9 +96,12 @@ class MainWindow(QMainWindow):
         self.issues = IssueManagerView(self)
         self.stats = StatisticsView(self)
         self.edit_split = EditSplitView(self)
+        self.preprocessing = PreprocessingView(self)
+        self.augmentation = AugmentationView(self)
         self.export = ExportView(self)
         self.stack = QStackedWidget()
-        for p in (self.dashboard, self.explorer, self.viewer, self.issues, self.stats, self.edit_split, self.export):
+        for p in (self.dashboard, self.explorer, self.viewer, self.issues, self.stats,
+                  self.edit_split, self.preprocessing, self.augmentation, self.export):
             self.stack.addWidget(p)
         central = QWidget(); h = QHBoxLayout(central); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(0)
         h.addWidget(side)
@@ -156,6 +166,7 @@ class MainWindow(QMainWindow):
             self.progress.setRange(0, 0)
             self.statusBar().showMessage(label)
         self.b_select.setEnabled(not on)
+        self.b_import_zip.setEnabled(not on)
         self.b_settings.setEnabled(not on)
         self.b_scan.setEnabled(not on and self.dataset is not None)
         self.nav.setEnabled(not on)
@@ -175,8 +186,19 @@ class MainWindow(QMainWindow):
         if d:
             self.load_path(d)
 
+    def select_dataset_zip(self) -> None:
+        if not self.viewer.confirm_leave():
+            return
+        archive, _ = QFileDialog.getOpenFileName(
+            self, "Import YOLO dataset ZIP", self.settings.default_dataset_dir or "",
+            "ZIP archives (*.zip)")
+        if archive:
+            self.run_task(lambda p, c: import_dataset_zip(archive), "Importing ZIP dataset…", self._loaded,
+                          lambda e: self._load_failed(e, archive))
+
     def load_path(self, path: str) -> None:
-        self.run_task(lambda p, c: load_dataset(path), "Loading dataset…", self._loaded,
+        loader = import_dataset_zip if Path(path).suffix.lower() == ".zip" else load_dataset
+        self.run_task(lambda p, c: loader(path), "Loading dataset…", self._loaded,
                       lambda e: self._load_failed(e, path))
 
     def _load_failed(self, e: Exception, path: str) -> None:
@@ -280,6 +302,8 @@ class MainWindow(QMainWindow):
         self.issues.refresh()
         self.stats.refresh()
         self.edit_split.refresh()
+        self.preprocessing.refresh()
+        self.augmentation.refresh()
         self.export.refresh()
 
     def _annotations_changed(self) -> None:

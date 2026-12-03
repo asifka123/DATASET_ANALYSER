@@ -51,11 +51,19 @@ class IssueType:
     LARGE_POLYGON = "Very large polygon"
     NOT_RENDERABLE = "Polygon cannot be rendered"
     DUPLICATE_IMAGE = "Duplicate image"
+    # image quality screening
+    BLURRY_IMAGE = "Blurry image (screening)"
+    LOW_RESOLUTION = "Low-resolution image"
+    DARK_IMAGE = "Dark / underexposed image"
+    OVEREXPOSED_IMAGE = "Overexposed image"
+    LOW_CONTRAST = "Low-contrast image"
+    EXCESSIVE_NOISE = "Excessive noise"
 
     FILE_LEVEL = {
         MISSING_LABEL, MISSING_IMAGE, EMPTY_LABEL, UNREADABLE_IMAGE, UNSUPPORTED_FORMAT,
         DUPLICATE_FILENAME, INVALID_STRUCTURE, NO_DATA_YAML, NO_CLASS_NAMES, UNUSED_CLASS,
-        MIXED_FORMAT, DUPLICATE_IMAGE,
+        MIXED_FORMAT, DUPLICATE_IMAGE, BLURRY_IMAGE, LOW_RESOLUTION, DARK_IMAGE,
+        OVEREXPOSED_IMAGE, LOW_CONTRAST, EXCESSIVE_NOISE,
     }
 
 

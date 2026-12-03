@@ -121,3 +121,22 @@ def test_edit_split_view_apply_and_reset(window):
 
     es.reset_to_original()
     assert split_counts(window.dataset) == orig
+
+
+def test_preprocessing_and_augmentation_tabs(window):
+    window.nav.setCurrentRow(6)  # Preprocessing
+    assert window.nav.currentItem().text() == "Preprocessing"
+    pp = window.preprocessing
+    assert pp.img_list.count() > 0
+    pp._add_current_op()
+    assert pp.pipe_list.count() == 1
+    pp._undo()
+    assert pp.pipe_list.count() == 0
+
+    window.nav.setCurrentRow(7)  # Augmentation
+    assert window.nav.currentItem().text() == "Augmentation"
+    aug = window.augmentation
+    assert aug.cmb_sample.count() > 0
+    aug._method_controls["hflip"][0].setChecked(True)
+    aug.preview_sample()
+    assert aug.aug_lbl.pixmap() is not None

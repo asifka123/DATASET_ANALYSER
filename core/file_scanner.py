@@ -7,6 +7,7 @@ from typing import List, Optional
 from config.settings import Settings
 from core.annotation_validator import resolve_format, validate_record
 from core.duplicate_detector import find_exact_duplicates, find_near_duplicates
+from core.quality_inspector import inspect_image_quality
 from models.dataset import Dataset, ImageRecord
 from models.issue import Issue, IssueType as T, Severity
 from utils.file_utils import CancelFlag, ProgressFn
@@ -42,6 +43,11 @@ def scan_dataset(dataset: Dataset, settings: Settings, progress: Optional[Progre
             rec.width, rec.height, rec.unreadable = w, h, err is not None
             if err:
                 issues.append(_issue(rec, T.UNREADABLE_IMAGE, Severity.ERROR, f"Image cannot be read ({err})"))
+            elif settings.enable_quality_checks:
+                qm, q_issues = inspect_image_quality(rec, settings)
+                if qm:
+                    dataset.quality_metrics[rec.key] = qm
+                issues.extend(q_issues)
         else:
             issues.append(_issue(rec, T.MISSING_IMAGE, Severity.ERROR,
                                  "Label file has no matching image"))

@@ -49,6 +49,28 @@ class DuplicateGroup:
 
 
 @dataclass
+class ProcessedRecord:
+    """Tracks a non-destructive preprocessed image and its transformed annotations."""
+    source_key: str
+    output_path: Path
+    width: int
+    height: int
+    annotations: List[Annotation] = field(default_factory=list)
+
+
+@dataclass
+class AugmentedRecord:
+    """Tracks a generated augmented image (always linked to its source split)."""
+    source_key: str
+    split: str
+    image_path: Path
+    width: int
+    height: int
+    annotations: List[Annotation] = field(default_factory=list)
+    applied_ops: List[str] = field(default_factory=list)
+
+
+@dataclass
 class Dataset:
     root: Path
     name: str
@@ -66,6 +88,11 @@ class Dataset:
     excluded: Set[str] = field(default_factory=set)               # manual export exclusions
     corrections: Dict[str, List[Annotation]] = field(default_factory=dict)
     original_splits: Dict[str, str] = field(default_factory=dict)
+    processed: Dict[str, ProcessedRecord] = field(default_factory=dict)
+    augmented: List[AugmentedRecord] = field(default_factory=list)
+    pipeline_config: dict = field(default_factory=lambda: {"operations": []})
+    augmentation_config: dict = field(default_factory=dict)
+    quality_metrics: Dict[str, dict] = field(default_factory=dict)
     stats: Optional[dict] = None
     scanned: bool = False
 

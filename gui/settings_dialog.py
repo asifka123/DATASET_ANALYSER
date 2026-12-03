@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
-                             QFileDialog, QFormLayout, QHBoxLayout, QLineEdit, QPushButton, QWidget)
+                             QFileDialog, QFormLayout, QHBoxLayout, QLineEdit, QPushButton, QSpinBox, QWidget)
 
 from config.settings import DUPLICATE_THRESHOLDS, Settings
 
@@ -50,6 +50,14 @@ class SettingsDialog(QDialog):
         self.min_poly.setSuffix(" px²")
         self.max_ratio = QDoubleSpinBox(); self.max_ratio.setRange(0.1, 1.0); self.max_ratio.setSingleStep(0.05)
         self.max_ratio.setValue(settings.max_area_ratio)
+        self.q_enable = QCheckBox("Run image quality screening (blur, exposure, contrast, noise)")
+        self.q_enable.setChecked(settings.enable_quality_checks)
+        self.q_blur = QDoubleSpinBox(); self.q_blur.setRange(0, 1000); self.q_blur.setValue(settings.blur_laplacian_min)
+        self.q_res = QSpinBox(); self.q_res.setRange(16, 4096); self.q_res.setValue(settings.min_resolution_px); self.q_res.setSuffix(" px")
+        self.q_dark = QDoubleSpinBox(); self.q_dark.setRange(0, 150); self.q_dark.setValue(settings.dark_brightness_max)
+        self.q_bright = QDoubleSpinBox(); self.q_bright.setRange(120, 255); self.q_bright.setValue(settings.overexposed_brightness_min)
+        self.q_contrast = QDoubleSpinBox(); self.q_contrast.setRange(0, 100); self.q_contrast.setValue(settings.low_contrast_std_max)
+        self.q_noise = QDoubleSpinBox(); self.q_noise.setRange(1, 150); self.q_noise.setValue(settings.high_noise_max)
         self.theme = QComboBox(); self.theme.addItems(["dark", "light"]); self.theme.setCurrentText(settings.theme)
         form.addRow("Default dataset directory", self.ds_dir)
         form.addRow("Default export directory", self.ex_dir)
@@ -62,6 +70,13 @@ class SettingsDialog(QDialog):
         form.addRow("Small bounding box warning", self.min_box)
         form.addRow("Small segmentation area warning", self.min_poly)
         form.addRow("Large object warning (fraction of image)", self.max_ratio)
+        form.addRow("", self.q_enable)
+        form.addRow("Min Laplacian variance (blur)", self.q_blur)
+        form.addRow("Min image side (resolution)", self.q_res)
+        form.addRow("Dark brightness threshold", self.q_dark)
+        form.addRow("Overexposed brightness threshold", self.q_bright)
+        form.addRow("Low-contrast std threshold", self.q_contrast)
+        form.addRow("Max noise std threshold", self.q_noise)
         form.addRow("Theme", self.theme)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         bb.accepted.connect(self._save)
@@ -81,6 +96,13 @@ class SettingsDialog(QDialog):
         s.min_bbox_px = self.min_box.value()
         s.min_polygon_area_px = self.min_poly.value()
         s.max_area_ratio = self.max_ratio.value()
+        s.enable_quality_checks = self.q_enable.isChecked()
+        s.blur_laplacian_min = self.q_blur.value()
+        s.min_resolution_px = self.q_res.value()
+        s.dark_brightness_max = self.q_dark.value()
+        s.overexposed_brightness_min = self.q_bright.value()
+        s.low_contrast_std_max = self.q_contrast.value()
+        s.high_noise_max = self.q_noise.value()
         s.theme = self.theme.currentText()
         s.save()
         self.accept()

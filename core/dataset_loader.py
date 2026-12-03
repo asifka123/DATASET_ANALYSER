@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import zipfile
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
@@ -179,6 +181,46 @@ def load_dataset(root: str | Path) -> Dataset:
                                "or label files.")
     load_corrections(ds)
     return ds
+
+
+def import_dataset_zip(archive: str | Path) -> Dataset:
+    """Safely extract a ZIP dataset into app-managed storage and load it."""
+    archive = Path(archive)
+    if not archive.is_file() or archive.suffix.lower() != ".zip":
+        raise DatasetLoadError(f"'{archive}' is not a ZIP file.")
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()[:12]
+    safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in archive.stem) or "dataset"
+    destination = app_data_dir() / "imports" / f"{safe_name}_{digest}"
+    if not destination.exists():
+        destination.mkdir(parents=True, exist_ok=True)
+        try:
+            with zipfile.ZipFile(archive) as zf:
+                base = destination.resolve()
+                for item in zf.infolist():
+                    # Reject absolute paths, parent traversal, and Windows drive paths.
+                    member = Path(item.filename.replace("\\", "/"))
+                    if member.is_absolute() or ".." in member.parts or (member.parts and ":" in member.parts[0]):
+                        raise DatasetLoadError(f"Unsafe path in ZIP archive: {item.filename}")
+                    target = (destination / Path(*member.parts)).resolve()
+                    if target != base and base not in target.parents:
+                        raise DatasetLoadError(f"Unsafe path in ZIP archive: {item.filename}")
+                    if item.is_dir():
+                        target.mkdir(parents=True, exist_ok=True)
+                    else:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        with zf.open(item) as source, target.open("wb") as output:
+                            while chunk := source.read(1024 * 1024):
+                                output.write(chunk)
+        except (zipfile.BadZipFile, OSError) as exc:
+            raise DatasetLoadError(f"Could not extract ZIP dataset: {exc}") from exc
+
+    candidates = [destination, *(p for p in destination.rglob("*") if p.is_dir())]
+    for candidate in candidates:
+        try:
+            return load_dataset(candidate)
+        except DatasetLoadError:
+            continue
+    raise DatasetLoadError("The ZIP file was extracted, but no supported dataset layout was found.")
 
 
 def build_manual_dataset(pairs: List[Tuple[str, Path, Optional[Path]]], names: List[str],
